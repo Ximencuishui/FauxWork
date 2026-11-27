@@ -1,0 +1,36 @@
+<view class="page">
+  <view class="hero">
+    <view class="eyebrow">找搭子 · 假装去上班</view>
+    <view class="title">今天，找个地方上班</view>
+    <view class="subtitle">浏览附近的人与共享工位，自己按习惯点就好。</view>
+  </view>
+
+  <view class="tabs">
+    <view class="tab {{tab === 'buddy' ? 'is-active' : ''}}" data-tab="buddy" bindtap="switchTab">找搭子</view>
+    <view class="tab {{tab === 'workspace' ? 'is-active' : ''}}" data-tab="workspace" bindtap="switchTab">假装去上班</view>
+  </view>
+
+  <view wx:if="{{!locationGranted}}" class="safe-note">未获取定位权限，当前按最新发布时间展示。</view>
+
+  <view wx:if="{{loading}}" class="empty">加载中…</view>
+  <block wx:elif="{{list.length > 0}}">
+    <view class="card item" wx:for="{{list}}" wx:key="_id" data-id="{{item._id}}" bindtap="goDetail">
+      <view class="row">
+        <view class="avatar">{{item.authorName ? item.authorName[0] : '搭'}}</view>
+        <view class="item__main">
+          <view class="item__title">{{item.title}}</view>
+          <view class="subtitle">{{item.authorName}} · {{item.distanceText || '附近'}}</view>
+        </view>
+      </view>
+      <view class="item__desc">{{item.description}}</view>
+      <view>
+        <text class="tag" wx:for="{{item.tags}}" wx:for-item="tag" wx:key="*this">{{tag}}</text>
+      </view>
+      <view wx:if="{{tab === 'workspace'}}" class="safe-note">工位信息由发布者提供，线下见面请注意安全。</view>
+    </view>
+  </block>
+  <view wx:else class="empty">这里还没有内容，成为第一个发布的人吧。</view>
+
+  <view class="safe-note" bindtap="goSafety">线下安全提示 · 举报与拉黑在详情页</view>
+  <view class="fab" bindtap="goPublish">+</view>
+</view>

@@ -1,0 +1,34 @@
+<view class="page">
+  <view wx:if="{{loading}}" class="empty">加载中…</view>
+  <block wx:elif="{{report}}">
+    <view class="report">
+      <view class="eyebrow">{{report.date}} · 今日战报</view>
+      <view class="level">Lv.{{report.level}}</view>
+      <view class="exp">+{{report.expToday}} <text>EXP</text></view>
+      <view class="subtitle">累计 {{report.totalExp}} · 距下一级 {{report.nextLevelExp}}</view>
+
+      <view class="stats">
+        <view class="stat"><view class="stat__value">{{report.checkInTime || '—'}}</view><view class="subtitle">打卡时间</view></view>
+        <view class="stat"><view class="stat__value">{{report.questsDone}}/{{report.questsTotal}}</view><view class="subtitle">副本完成</view></view>
+        <view class="stat"><view class="stat__value">{{report.streak}} 天</view><view class="subtitle">连续签到</view></view>
+        <view class="stat"><view class="stat__value">{{report.invites}} 位</view><view class="subtitle">今日组队</view></view>
+      </view>
+
+      <view class="quote">
+        <view class="eyebrow">今日事件回响</view>
+        <view class="quote__text">{{report.eventFeedback || '今天还没有触发职场事件。'}}</view>
+      </view>
+
+      <view class="eyebrow" style="margin-top:28rpx">徽章墙 · {{report.unlockedBadges}}/{{report.badges.length}}</view>
+      <view class="badges">
+        <view class="badge {{item.unlocked ? 'is-unlocked' : ''}}" wx:for="{{report.badges}}" wx:key="id">
+          <view class="badge__icon">{{item.unlocked ? item.icon : '🔒'}}</view>
+          <view class="badge__name">{{item.name}}</view>
+        </view>
+      </view>
+    </view>
+
+    <button class="btn btn--block" style="margin-top:24rpx" bindtap="copyText">复制战报文案</button>
+    <button class="btn btn--ghost btn--block" style="margin-top:20rpx" bindtap="goCheckin">返回打卡</button>
+  </block>
+</view>

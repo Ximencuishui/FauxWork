@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "note": "OhMyGame 素材注册表。status=pending 表示尚未生成；玩法层通过 src/assets/manifest.ts 的稳定键引用。",
+  "assets": [
+    { "key": "illustration.elevator", "file": "illustrations/elevator.png", "kind": "illustration", "status": "pending" },
+    { "key": "illustration.desk", "file": "illustrations/desk.png", "kind": "illustration", "status": "pending" },
+    { "key": "illustration.chat", "file": "illustrations/chat.png", "kind": "illustration", "status": "pending" },
+    { "key": "illustration.coffee", "file": "illustrations/coffee.png", "kind": "illustration", "status": "pending" },
+    { "key": "illustration.laptop", "file": "illustrations/laptop.png", "kind": "illustration", "status": "pending" },
+    { "key": "illustration.lunch", "file": "illustrations/lunch.png", "kind": "illustration", "status": "pending" },
+    { "key": "illustration.mail", "file": "illustrations/mail.png", "kind": "illustration", "status": "pending" },
+    { "key": "illustration.printer", "file": "illustrations/printer.png", "kind": "illustration", "status": "pending" },
+    { "key": "illustration.rain", "file": "illustrations/rain.png", "kind": "illustration", "status": "pending" },
+    { "key": "illustration.notes", "file": "illustrations/notes.png", "kind": "illustration", "status": "pending" },
+    { "key": "badge.first-checkin", "file": "badges/first-checkin.svg", "kind": "badge", "status": "pending" },
+    { "key": "badge.full-attendance", "file": "badges/full-attendance.svg", "kind": "badge", "status": "pending" },
+    { "key": "badge.best-landlord", "file": "badges/best-landlord.svg", "kind": "badge", "status": "pending" },
+    { "key": "badge.city-explorer", "file": "badges/city-explorer.svg", "kind": "badge", "status": "pending" },
+    { "key": "badge.buddy-newbie", "file": "badges/buddy-newbie.svg", "kind": "badge", "status": "pending" },
+    { "key": "background.report-a", "file": "backgrounds/report-a.png", "kind": "background", "status": "pending" },
+    { "key": "background.report-b", "file": "backgrounds/report-b.png", "kind": "background", "status": "pending" },
+    { "key": "sfx.checkin", "file": "audio/checkin.wav", "kind": "sfx", "status": "pending" },
+    { "key": "sfx.badge", "file": "audio/badge.wav", "kind": "sfx", "status": "pending" },
+    { "key": "sfx.team", "file": "audio/team.wav", "kind": "sfx", "status": "pending" }
+  ]
+}

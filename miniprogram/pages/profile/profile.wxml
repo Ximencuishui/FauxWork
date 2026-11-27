@@ -1,0 +1,39 @@
+<view class="page">
+  <view wx:if="{{loading}}" class="empty">加载中…</view>
+  <block wx:elif="{{profile}}">
+    <view class="card">
+      <view class="row">
+        <view class="avatar">{{profile.nickName[0]}}</view>
+        <view>
+          <view class="title">{{profile.nickName}}</view>
+          <view class="subtitle">{{profile.bio || '还没有填写介绍'}}</view>
+        </view>
+      </view>
+      <view class="divider"></view>
+      <view class="row row--between">
+        <view><view class="stat__value">{{profile.totalExp}}</view><view class="subtitle">总经验</view></view>
+        <view><view class="stat__value">Lv.{{profile.level}}</view><view class="subtitle">等级</view></view>
+        <view><view class="stat__value">{{profile.streak}} 天</view><view class="subtitle">连续签到</view></view>
+      </view>
+      <button class="btn btn--ghost btn--block" style="margin-top:28rpx" bindtap="editProfile">修改介绍</button>
+    </view>
+
+    <view class="card">
+      <view class="eyebrow">徽章 · {{profile.unlockedBadges}}/{{profile.badges.length}}</view>
+      <view class="badges">
+        <view class="badge {{item.unlocked ? 'is-unlocked' : ''}}" wx:for="{{profile.badges}}" wx:key="id">
+          <view class="badge__icon">{{item.unlocked ? item.icon : '🔒'}}</view>
+          <view class="badge__name">{{item.name}}</view>
+        </view>
+      </view>
+    </view>
+
+    <view class="card">
+      <button class="btn btn--soft btn--block" bindtap="goReport">今日战报</button>
+      <button class="btn btn--ghost btn--block" style="margin-top:20rpx" bindtap="goMine">我的发布</button>
+      <button class="btn btn--ghost btn--block" style="margin-top:20rpx" bindtap="openH5"> OhMyGame 扩展玩法</button>
+    </view>
+
+    <view class="safe-note">安全中心：在详情页可举报内容或拉黑用户。平台不提供用工、劳务派遣、支付与认证服务。</view>
+  </block>
+</view>

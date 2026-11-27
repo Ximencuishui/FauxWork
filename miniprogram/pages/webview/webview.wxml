@@ -1,0 +1,2 @@
+<web-view wx:if="{{url}}" src="{{url}}" binderror="onLoadError"></web-view>
+<view wx:else class="empty">缺少页面地址</view>

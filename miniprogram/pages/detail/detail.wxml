@@ -1,0 +1,34 @@
+<view class="page" wx:if="{{detail}}">
+  <view class="card">
+    <view class="row">
+      <view class="avatar">{{detail.authorName[0]}}</view>
+      <view>
+        <view class="item__title">{{detail.authorName}}</view>
+        <view class="subtitle">{{detail.distanceText || '附近'}} · {{detail.locationName}}</view>
+      </view>
+    </view>
+    <view class="divider"></view>
+    <view class="title">{{detail.title}}</view>
+    <view class="item__desc">{{detail.description}}</view>
+    <view>
+      <text class="tag" wx:for="{{detail.tags}}" wx:for-item="tag" wx:key="*this">{{tag}}</text>
+    </view>
+    <view wx:if="{{detail.type === 'workspace'}}" class="safe-note">可提供 {{detail.capacity}} 个工位。工位信息由发布者提供。</view>
+  </view>
+
+  <view class="card">
+    <button class="btn btn--block" bindtap="openChat">打个招呼</button>
+    <button class="btn btn--soft btn--block" style="margin-top:20rpx" bindtap="invite">发送组队邀请 · +30 EXP</button>
+    <button wx:if="{{detail.type === 'workspace'}}" class="btn btn--ghost btn--block" style="margin-top:20rpx" bindtap="goCheckin">到这里打卡上班</button>
+  </view>
+
+  <view class="card">
+    <view class="safe-note">见面请选择公共场所，告知朋友行程，不透露证件与财务信息。</view>
+    <view class="row" style="margin-top:24rpx">
+      <button class="btn btn--ghost btn--small" bindtap="report">举报</button>
+      <button class="btn btn--ghost btn--small" bindtap="block">拉黑</button>
+    </view>
+  </view>
+</view>
+
+<view wx:else class="empty">{{loading ? '加载中…' : '内容不存在或已下架'}}</view>

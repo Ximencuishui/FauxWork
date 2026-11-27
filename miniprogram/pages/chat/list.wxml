@@ -1,0 +1,19 @@
+<view class="page">
+  <view wx:if="{{loading}}" class="empty">加载中…</view>
+  <block wx:elif="{{chats.length > 0}}">
+    <view class="card chat" wx:for="{{chats}}" wx:key="_id" data-chat="{{item}}" bindtap="openRoom">
+      <view class="avatar">{{item.peerName[0]}}</view>
+      <view class="chat__body">
+        <view class="row row--between">
+          <view class="chat__name">{{item.peerName}}</view>
+          <view class="subtitle">{{item.timeText}}</view>
+        </view>
+        <view class="subtitle chat__last">{{item.lastMessage || '开始聊聊吧'}}</view>
+      </view>
+    </view>
+  </block>
+  <view wx:else class="empty">
+    还没有消息。
+    <button class="btn btn--soft btn--small" style="margin-top:24rpx" bindtap="goHome">去首页找搭子</button>
+  </view>
+</view>

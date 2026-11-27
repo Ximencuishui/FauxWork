@@ -1,0 +1,22 @@
+.chat {
+  display: flex;
+  gap: 20rpx;
+  align-items: center;
+}
+
+.chat__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.chat__name {
+  font-size: 30rpx;
+  font-weight: 700;
+}
+
+.chat__last {
+  margin-top: 8rpx;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

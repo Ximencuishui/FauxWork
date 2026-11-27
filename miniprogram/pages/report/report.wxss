@@ -1,0 +1,91 @@
+.report {
+  background: linear-gradient(165deg, #fff5e4, #f9e6cf);
+  border: 1rpx solid var(--line);
+  border-radius: 32rpx;
+  padding: 40rpx;
+}
+
+.level {
+  display: inline-block;
+  margin: 20rpx 0 8rpx;
+  padding: 8rpx 20rpx;
+  background: #fff;
+  border-radius: 999rpx;
+  color: #925c2d;
+  font-size: 24rpx;
+  font-weight: 700;
+}
+
+.exp {
+  font-size: 76rpx;
+  font-weight: 800;
+  color: var(--accent);
+  line-height: 1.1;
+}
+
+.exp text {
+  font-size: 28rpx;
+}
+
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16rpx;
+  margin: 32rpx 0;
+}
+
+.stat {
+  width: calc(50% - 8rpx);
+  box-sizing: border-box;
+  padding: 20rpx;
+  background: rgba(255, 255, 255, 0.75);
+  border-radius: 18rpx;
+}
+
+.stat__value {
+  font-size: 32rpx;
+  font-weight: 700;
+  margin-bottom: 6rpx;
+}
+
+.quote {
+  padding: 24rpx;
+  background: #fffaf2;
+  border-radius: 18rpx;
+}
+
+.quote__text {
+  margin-top: 12rpx;
+  font-size: 28rpx;
+  line-height: 1.7;
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx;
+  margin-top: 16rpx;
+}
+
+.badge {
+  width: calc(20% - 10rpx);
+  text-align: center;
+  padding: 16rpx 4rpx;
+  border-radius: 16rpx;
+  background: rgba(255, 255, 255, 0.55);
+  opacity: 0.5;
+}
+
+.badge.is-unlocked {
+  opacity: 1;
+  background: #fff;
+}
+
+.badge__icon {
+  font-size: 40rpx;
+}
+
+.badge__name {
+  font-size: 20rpx;
+  margin-top: 8rpx;
+}

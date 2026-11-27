@@ -1,0 +1,18 @@
+{
+  "name": "fauxwork-ohmygame-prototype",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "假装上班 FauxWork —— OhMyGame 前期游戏化交互原型（纯前端，不含登录/LBS/聊天/数据库）",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.2",
+    "vite": "^7.1.7",
+    "vitest": "^3.2.4"
+  }
+}

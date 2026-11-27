@@ -1,0 +1,11 @@
+.item__title {
+  font-size: 32rpx;
+  font-weight: 700;
+}
+
+.item__desc {
+  margin: 24rpx 0;
+  font-size: 28rpx;
+  line-height: 1.7;
+  color: #5b5147;
+}

@@ -1,0 +1,39 @@
+<view class="page">
+  <view class="eyebrow">发布</view>
+  <view class="title">把位置分享出去</view>
+
+  <view class="card">
+    <view class="tabs">
+      <view class="tab {{type === 'buddy' ? 'is-active' : ''}}" data-type="buddy" bindtap="switchType">找搭子</view>
+      <view class="tab {{type === 'workspace' ? 'is-active' : ''}}" data-type="workspace" bindtap="switchType">共享工位</view>
+    </view>
+
+    <view class="field">
+      <view class="field__label">标题</view>
+      <input class="input" value="{{title}}" data-field="title" bindinput="onInput" placeholder="一句话说清楚你想做什么" maxlength="30" />
+    </view>
+
+    <view class="field">
+      <view class="field__label">描述</view>
+      <textarea class="input textarea" value="{{description}}" data-field="description" bindinput="onInput" placeholder="简单说说自己、时间或工位情况" maxlength="300" />
+    </view>
+
+    <view class="field">
+      <view class="field__label">标签（逗号分隔，最多 5 个）</view>
+      <input class="input" value="{{tags}}" data-field="tags" bindinput="onInput" placeholder="例如：插画, 上午效率" />
+    </view>
+
+    <view class="field" wx:if="{{type === 'workspace'}}">
+      <view class="field__label">可提供工位数</view>
+      <input class="input" type="number" value="{{capacity}}" data-field="capacity" bindinput="onInput" />
+    </view>
+
+    <view class="field" bindtap="pickLocation">
+      <view class="field__label">位置</view>
+      <view class="location">{{locationName || '点击选择位置（仅展示大致范围）'}}</view>
+    </view>
+
+    <view class="safe-note">请勿填写证件、工资流水或劳动合同信息。平台不提供用工与劳务派遣服务。</view>
+    <button class="btn btn--block" style="margin-top:28rpx" loading="{{submitting}}" bindtap="submit">发布</button>
+  </view>
+</view>
