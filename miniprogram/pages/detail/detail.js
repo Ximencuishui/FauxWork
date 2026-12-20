@@ -45,7 +45,14 @@ Page({
   },
 
   goCheckin() {
+    wx.setStorageSync('pendingWorkspaceId', this.data.detail._id);
     wx.switchTab({ url: '/pages/checkin/checkin' });
+  },
+
+  goUserDetail() {
+    const detail = this.data.detail;
+    if (!detail) return;
+    wx.navigateTo({ url: '/pages/user-detail/user-detail?openid=' + detail.authorOpenid });
   },
 
   report() {
@@ -61,7 +68,7 @@ Page({
           targetId: self.data.id,
           reason: res.content,
         }).then(function () {
-          wx.showToast({ title: '已收到举报' });
+          wx.showToast({ title: '举报已提交，待处理' });
         });
       },
     });

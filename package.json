@@ -8,7 +8,9 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:cloud": "node --test tests/cloud.test.cjs",
+    "test:all": "npm test && npm run test:cloud"
   },
   "devDependencies": {
     "typescript": "^5.9.2",

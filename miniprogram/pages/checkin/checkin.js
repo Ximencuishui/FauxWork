@@ -10,11 +10,12 @@ Page({
     eventModal: false,
     currentEvent: null,
     loading: true,
+    workspaceId: '',
   },
 
   onLoad() {
     wx.setNavigationBarTitle({ title: '打卡' });
-    this.setData({ month: dateKey().slice(0, 7) });
+    this.setData({ month: dateKey().slice(0, 7), workspaceId: wx.getStorageSync('pendingWorkspaceId') || '' });
     this.reload();
   },
 
@@ -42,15 +43,17 @@ Page({
   clockIn() {
     const self = this;
     this.withLocation().then(function (loc) {
-      const payload = {};
+      const payload = { workspaceId: self.data.workspaceId };
       if (loc) {
         payload.latitude = loc.latitude;
         payload.longitude = loc.longitude;
       }
       call('checkin', 'clockIn', payload, { loading: true, loadingText: '打卡中' })
         .then(function (res) {
+          wx.removeStorageSync('pendingWorkspaceId');
+          self.setData({ workspaceId: '' });
           if (res.event) self.setData({ eventModal: true, currentEvent: res.event });
-          wx.showToast({ title: '打卡成功' });
+          wx.showToast({ title: res.verified ? '打卡成功 · 位置已校验' : '打卡成功 · 未校验位置' });
           self.reload();
         })
         .catch(function () {});
@@ -66,8 +69,8 @@ Page({
         payload.longitude = loc.longitude;
       }
       call('checkin', 'clockOut', payload, { loading: true, loadingText: '打卡中' })
-        .then(function () {
-          wx.showToast({ title: '下班打卡成功' });
+        .then(function (res) {
+          wx.showToast({ title: res.verified ? '下班打卡成功 · 位置已校验' : '下班打卡成功 · 未校验位置' });
           self.reload();
         })
         .catch(function () {});

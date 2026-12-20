@@ -4,15 +4,20 @@ cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
 const _ = db.command;
 
+class BizError extends Error {}
+
 function ok(data) {
   return { ok: true, data: data || {} };
 }
+
 function fail(message) {
   return { ok: false, message: message };
 }
+
 function todayKey() {
   return new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
 }
+
 function hashString(input) {
   let hash = 2166136261;
   for (let i = 0; i < input.length; i += 1) {
@@ -21,6 +26,7 @@ function hashString(input) {
   }
   return hash >>> 0;
 }
+
 function mulberry32(seed) {
   let state = seed >>> 0;
   return function () {
@@ -32,38 +38,127 @@ function mulberry32(seed) {
   };
 }
 
-async function ensureUser(openid) {
-  const res = await db.collection('users').where({ openid: openid }).limit(1).get();
-  if (res.data.length) return res.data[0];
-  const doc = {
-    openid: openid,
-    nickName: '上班搭子',
-    bio: '',
-    exp: 0,
-    streak: 0,
-    lastCheckInDate: '',
-    checkInDays: 0,
-    badges: [],
-    createdAt: db.serverDate(),
-    updatedAt: db.serverDate(),
-  };
-  const added = await db.collection('users').add({ data: doc });
-  doc._id = added._id;
-  return doc;
+async function withTransaction(work) {
+  for (let attempt = 0; attempt <= 3; attempt += 1) {
+    const transaction = await db.startTransaction();
+    try {
+      const result = await work(transaction);
+      await transaction.commit();
+      return result;
+    } catch (err) {
+      await transaction.rollback().catch(function () {});
+      if (/conflict/i.test(err && err.message) && attempt < 3) {
+        await new Promise(function (resolve) { setTimeout(resolve, 5 * (attempt + 1)); });
+        continue;
+      }
+      throw err;
+    }
+  }
 }
 
-async function addExp(openid, date, key, amount, reason) {
-  const id = openid + ':' + key;
+async function secureText(content, scene) {
+  if (!content) return true;
   try {
-    await db.collection('expLogs').doc(id).get();
-    return false;
-  } catch (e) {
-    await db.collection('expLogs').doc(id).set({
-      data: { openid: openid, date: date, key: key, amount: amount, reason: reason, createdAt: db.serverDate() },
+    const res = await cloud.openapi.security.msgSecCheck({
+      content: String(content),
+      scene: scene || 4,
+      version: 2,
     });
-    await db.collection('users').where({ openid: openid }).update({ data: { exp: _.inc(amount) } });
-    return true;
+    const result = res && res.result ? res.result : res;
+    return !result || (result.suggest !== 'risky' && result.suggest !== 'review');
+  } catch (err) {
+    console.error('msgSecCheck failed', err);
+    return false;
   }
+}
+
+async function ensureUser(openid) {
+  let user = null;
+  try {
+    const res = await db.collection('users').doc(openid).get();
+    user = res.data;
+  } catch (e) {
+    user = null;
+  }
+
+  if (!user) {
+    const legacy = await db.collection('users').where({ openid: openid }).limit(1).get();
+    if (legacy.data.length) {
+      user = legacy.data[0];
+      const migrated = Object.assign({}, user);
+      delete migrated._id;
+      await db.collection('users').doc(openid).set({ data: migrated });
+      await db.collection('users').doc(user._id).remove().catch(function () {});
+    }
+  }
+
+  if (!user) {
+    const doc = {
+      openid: openid,
+      nickName: '上班搭子',
+      avatarUrl: '',
+      bio: '',
+      exp: 0,
+      streak: 0,
+      lastCheckInDate: '',
+      checkInDays: 0,
+      badges: [],
+      createdAt: db.serverDate(),
+      updatedAt: db.serverDate(),
+    };
+    await db.collection('users').doc(openid).set({ data: doc });
+    user = Object.assign({ _id: openid }, doc);
+  }
+  return user;
+}
+
+async function addExpInTransaction(tx, openid, date, key, amount, reason) {
+  const id = openid + ':' + key;
+  const existing = await tx.collection('expLogs').doc(id).get().catch(function () { return null; });
+  if (existing && existing.data) return false;
+  await tx.collection('expLogs').doc(id).set({
+    data: { openid: openid, date: date, key: key, amount: amount, reason: reason, createdAt: db.serverDate() },
+  });
+  await tx.collection('users').doc(openid).update({ data: { exp: _.inc(amount) } });
+  return true;
+}
+
+async function blockedOpenids(openid) {
+  const res = await db.collection('blocks').where(_.or([{ openid: openid }, { targetOpenid: openid }])).get();
+  return res.data.map(function (item) {
+    return item.openid === openid ? item.targetOpenid : item.openid;
+  });
+}
+
+async function consumeRateLimit(id, limit) {
+  try {
+    await db.collection('rateLimits').add({
+      data: { _id: id, count: 1, createdAt: db.serverDate() },
+    });
+    return true;
+  } catch (err) {
+    const updated = await db.collection('rateLimits').doc(id)
+      .update({ data: { count: _.inc(1), updatedAt: db.serverDate() } })
+      .catch(function () { return null; });
+    if (!updated) {
+      await db.collection('rateLimits').doc(id).set({ data: { count: 1, createdAt: db.serverDate() } }).catch(function () {});
+      return true;
+    }
+    const res = await db.collection('rateLimits').doc(id).get();
+    return (res.data.count || 0) <= limit;
+  }
+}
+
+async function consumeRateLimitInTransaction(tx, id, limit, message) {
+  const existing = await tx.collection('rateLimits').doc(id).get().catch(function () { return null; });
+  const count = existing && existing.data ? (existing.data.count || 0) + 1 : 1;
+  if (count > limit) throw new BizError(message);
+  if (existing && existing.data) {
+    await tx.collection('rateLimits').doc(id).update({ data: { count: count, updatedAt: db.serverDate() } });
+  } else {
+    await tx.collection('rateLimits').doc(id).set({ data: { count: count, createdAt: db.serverDate() } });
+  }
+  return count;
 }
 
 function timeText(date) {
@@ -81,8 +176,11 @@ exports.main = async function (event) {
     await ensureUser(openid);
 
     if (action === 'recommend') {
+      const blocked = await blockedOpenids(openid);
       const res = await db.collection('feeds').where({ type: 'buddy', status: 'active' }).limit(30).get();
-      const items = res.data.filter(function (item) { return item.openid !== openid; });
+      const items = res.data.filter(function (item) {
+        return item.openid !== openid && blocked.indexOf(item.openid) < 0;
+      });
       const random = mulberry32(hashString(date + ':buddies'));
       for (let i = items.length - 1; i > 0; i -= 1) {
         const j = Math.floor(random() * (i + 1));
@@ -90,13 +188,14 @@ exports.main = async function (event) {
         items[i] = items[j];
         items[j] = temp;
       }
-      const ids = items.slice(0, 3).map(function (item) { return item.openid; });
+      const picked = items.slice(0, 3);
+      const ids = picked.map(function (item) { return item.openid; });
       let users = [];
       if (ids.length) users = (await db.collection('users').where({ openid: _.in(ids) }).get()).data;
       const nameMap = {};
       users.forEach(function (user) { nameMap[user.openid] = user.nickName; });
       return ok({
-        list: items.slice(0, 3).map(function (item) {
+        list: picked.map(function (item) {
           return { id: item._id, openid: item.openid, title: item.title, authorName: nameMap[item.openid] || '上班搭子' };
         }),
       });
@@ -105,42 +204,51 @@ exports.main = async function (event) {
     if (action === 'invite') {
       const target = String(event.targetOpenid || '');
       if (!target || target === openid) return fail('参数错误');
-      const check = await db.collection('checkins').where({ openid: openid, date: date, type: 'in' }).count();
-      if (!check.total) return fail('请先打卡上班');
-      const count = await db.collection('invites').where({ fromOpenid: openid, date: date }).count();
-      if (count.total >= 3) return fail('今天最多邀请 3 位搭子');
-      try {
-        await db.collection('invites').doc(openid + ':' + date + ':' + target).get();
-        return fail('今天已经邀请过这位搭子');
-      } catch (e) {
-        await db.collection('invites').doc(openid + ':' + date + ':' + target).set({
+      const blocked = await blockedOpenids(openid);
+      if (blocked.indexOf(target) >= 0) return fail('对方或你已拉黑，无法邀请');
+      const exists = await db.collection('users').doc(target).get().catch(function () { return { data: null }; });
+      if (!exists.data) return fail('用户不存在');
+      await withTransaction(async function (tx) {
+        const check = await tx.collection('checkins').where({ openid: openid, date: date, type: 'in' }).count();
+        if (!check.total) throw new BizError('请先打卡上班');
+        await consumeRateLimitInTransaction(tx, openid + ':invite:' + date, 3, '今天最多邀请 3 位搭子');
+        const id = openid + ':' + date + ':' + target;
+        const duplicate = await tx.collection('invites').doc(id).get().catch(function () { return null; });
+        if (duplicate && duplicate.data) throw new BizError('今天已经邀请过这位搭子');
+        await tx.collection('invites').doc(id).set({
           data: { fromOpenid: openid, toOpenid: target, date: date, status: 'sent', createdAt: db.serverDate() },
         });
-        await addExp(openid, date, 'buddy:' + date + ':' + target, 30, '组队邀请');
-      }
+        await addExpInTransaction(tx, openid, date, 'buddy:' + date + ':' + target, 30, '组队邀请');
+      });
       return ok({});
     }
 
     if (action === 'chatList') {
+      const blocked = await blockedOpenids(openid);
       const res = await db.collection('chats').where({ members: openid }).orderBy('updatedAt', 'desc').limit(30).get();
-      const peers = res.data.map(function (chat) {
+      const chats = res.data.filter(function (chat) {
+        const peerOpenid = chat.members.filter(function (m) { return m !== openid; })[0];
+        return peerOpenid && blocked.indexOf(peerOpenid) < 0;
+      });
+      const peers = chats.map(function (chat) {
         return chat.members.filter(function (m) { return m !== openid; })[0];
-      }).filter(Boolean);
+      });
       let users = [];
       if (peers.length) users = (await db.collection('users').where({ openid: _.in(peers) }).get()).data;
       const nameMap = {};
       users.forEach(function (user) { nameMap[user.openid] = user.nickName; });
-      const chats = res.data.map(function (chat) {
-        const peerOpenid = chat.members.filter(function (m) { return m !== openid; })[0];
-        return {
-          _id: chat._id,
-          peerOpenid: peerOpenid,
-          peerName: nameMap[peerOpenid] || '上班搭子',
-          lastMessage: chat.lastMessage || '',
-          timeText: timeText(chat.updatedAt),
-        };
+      return ok({
+        chats: chats.map(function (chat) {
+          const peerOpenid = chat.members.filter(function (m) { return m !== openid; })[0];
+          return {
+            _id: chat._id,
+            peerOpenid: peerOpenid,
+            peerName: nameMap[peerOpenid] || '上班搭子',
+            lastMessage: chat.lastMessage || '',
+            timeText: timeText(chat.updatedAt),
+          };
+        }),
       });
-      return ok({ chats: chats });
     }
 
     if (action === 'sendMessage') {
@@ -148,6 +256,14 @@ exports.main = async function (event) {
       const content = String(event.content || '').trim().slice(0, 300);
       if (!peer || peer === openid) return fail('参数错误');
       if (!content) return fail('请输入内容');
+      const blocked = await blockedOpenids(openid);
+      if (blocked.indexOf(peer) >= 0) return fail('对方或你已拉黑，无法发送消息');
+      const exists = await db.collection('users').doc(peer).get().catch(function () { return { data: null }; });
+      if (!exists.data) return fail('用户不存在');
+      if (!(await secureText(content, 4))) return fail('内容未通过安全校验');
+      if (!(await consumeRateLimit(openid + ':message:' + Math.floor(Date.now() / 60000), 10))) {
+        return fail('发送过于频繁，请稍后再试');
+      }
       const chatId = [openid, peer].sort().join('_');
       try {
         await db.collection('chats').doc(chatId).get();
@@ -171,6 +287,9 @@ exports.main = async function (event) {
       if (!chatId) return fail('参数错误');
       const chat = await db.collection('chats').doc(chatId).get().catch(function () { return { data: null }; });
       if (!chat.data || chat.data.members.indexOf(openid) < 0) return fail('无权查看该会话');
+      const peerOpenid = chat.data.members.filter(function (m) { return m !== openid; })[0];
+      const blocked = await blockedOpenids(openid);
+      if (blocked.indexOf(peerOpenid) >= 0) return fail('会话已被拉黑');
       const res = await db.collection('messages').where({ chatId: chatId }).orderBy('createdAt', 'asc').limit(100).get();
       const messages = res.data.map(function (item) {
         return {
@@ -185,6 +304,8 @@ exports.main = async function (event) {
 
     return fail('未知操作');
   } catch (err) {
-    return fail(err.message || '服务异常');
+    if (err instanceof BizError) return fail(err.message);
+    console.error('social cloud function error', err);
+    return fail('服务异常，请稍后重试');
   }
 };

@@ -1,5 +1,4 @@
-function call(name, action, data, options) {
-  const opts = options || {};
+function invoke(name, action, data, opts) {
   const loading = opts.loading === true;
   if (loading) wx.showLoading({ title: opts.loadingText || '处理中', mask: true });
 
@@ -12,7 +11,7 @@ function call(name, action, data, options) {
     })
     .catch(function (err) {
       const message = err && err.message ? err.message : '网络异常，请稍后重试';
-      wx.showToast({ icon: 'none', title: message });
+      if (!opts.silent) wx.showToast({ icon: 'none', title: message });
       throw err;
     })
     .then(
@@ -25,6 +24,15 @@ function call(name, action, data, options) {
         throw error;
       },
     );
+}
+
+function call(name, action, data, options) {
+  const opts = options || {};
+  const app = typeof getApp === 'function' ? getApp() : null;
+  if (!app || !app.ensureLogin || name === 'user') return invoke(name, action, data, opts);
+  return app.ensureLogin().then(function () {
+    return invoke(name, action, data, opts);
+  });
 }
 
 module.exports = { call: call };

@@ -3,6 +3,7 @@
     "pages/index/index",
     "pages/publish/publish",
     "pages/detail/detail",
+    "pages/user-detail/user-detail",
     "pages/checkin/checkin",
     "pages/report/report",
     "pages/chat/list",

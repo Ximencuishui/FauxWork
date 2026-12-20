@@ -1,6 +1,6 @@
 <view class="page" wx:if="{{detail}}">
   <view class="card">
-    <view class="row">
+    <view class="row" data-openid="{{detail.authorOpenid}}" bindtap="goUserDetail">
       <view class="avatar">{{detail.authorName[0]}}</view>
       <view>
         <view class="item__title">{{detail.authorName}}</view>

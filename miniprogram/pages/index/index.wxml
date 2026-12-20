@@ -12,6 +12,18 @@
 
   <view wx:if="{{!locationGranted}}" class="safe-note">未获取定位权限，当前按最新发布时间展示。</view>
 
+  <view wx:if="{{recommend.length}}" class="card recommend">
+    <view class="eyebrow">今日推荐 · 每天只看 3 位</view>
+    <view class="row recommend__row" wx:for="{{recommend}}" wx:key="openid">
+      <view class="avatar">{{item.authorName ? item.authorName[0] : '搭'}}</view>
+      <view class="item__main" data-openid="{{item.openid}}" bindtap="goUser">
+        <view class="item__title">{{item.authorName}}</view>
+        <view class="subtitle">{{item.title}}</view>
+      </view>
+      <button class="btn btn--small" data-openid="{{item.openid}}" bindtap="invite">邀请</button>
+    </view>
+  </view>
+
   <view wx:if="{{loading}}" class="empty">加载中…</view>
   <block wx:elif="{{list.length > 0}}">
     <view class="card item" wx:for="{{list}}" wx:key="_id" data-id="{{item._id}}" bindtap="goDetail">
@@ -28,6 +40,7 @@
       </view>
       <view wx:if="{{tab === 'workspace'}}" class="safe-note">工位信息由发布者提供，线下见面请注意安全。</view>
     </view>
+    <view wx:if="{{hasMore}}" class="empty">继续上滑加载更多</view>
   </block>
   <view wx:else class="empty">这里还没有内容，成为第一个发布的人吧。</view>
 

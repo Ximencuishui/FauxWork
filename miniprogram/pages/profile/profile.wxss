@@ -1,3 +1,9 @@
+.avatar--image {
+  width: 96rpx;
+  height: 96rpx;
+  border-radius: 50%;
+}
+
 .stat__value {
   font-size: 34rpx;
   font-weight: 800;

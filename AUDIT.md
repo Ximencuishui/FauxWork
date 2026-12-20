@@ -1,177 +1,90 @@
 # 假装上班 · 投产前代码审计
 
-**结论：当前不满足投产条件。** 工程可作为联调 / 内测候选，但在功能闭环、服务端一致性与发布验证方面仍有阻断项。
+**结论：代码层面的 P0 与后续复核发现的 P1 已修复并通过本地验证；仍不满足投产条件。** 剩余阻断项均为外部配置与真实环境验证：真实 AppID / 云环境 / 数据库索引与 `rateLimits` 集合 / 云函数上传 / `web-view` 域名白名单 / 内容安全接口权限 / 真机冒烟 / 正式素材 / 可追溯发布基线。
 
 ## 一、已执行的验证
 
 | 检查 | 结果 |
 |---|---|
-| 小程序与云函数全部 JS 语法检查（`node --check`） | 通过 |
-| `app.json` / `project.config.json` / sitemap / 云函数 package.json 解析 | 通过 |
-| 页面路径与 tabBar 路径一致性 | 通过 |
+| 小程序、云函数、测试脚本全部 JS 语法检查（`node --check`） | 通过 |
+| H5 原型 `npm run build`（`tsc --noEmit` + Vite） | 通过 |
+| H5 原型单测（`npm test`） | 8 项通过 |
+| 云函数集成测试（`npm run test:cloud`） | 13 项通过 |
 | IDE lints（error / warning） | 0 |
-| H5 原型 `npm run build` 与 8 项单测 | 通过（此前轮次） |
-| 云端部署、真机调试、`geoNear` 实际行为、并发压测 | **未执行** |
+| `project.config.json` 已关闭 `uploadWithSourceMap` | 通过 |
+| 云端部署、真机调试、`geoNear` 真实行为、真实云环境并发压测 | **未执行** |
+
+云函数测试覆盖：拉黑双向拦截、推荐/列表过滤、下班定位校验、重复打卡幂等、每日邀请上限（含并发冲突重试）、内容安全拦截、副本任务经验回滚、用户详情反向拉黑、非工位类型拒绝打卡、拒绝定位仍可打卡下班、发布/举报限流、`geoNear` 降级后超过 100 条分页。
 
 ## 二、说明书 5.1 功能对照
 
 | 要求 | 状态 | 说明 |
 |---|---|---|
-| 微信一键登录 | 部分 | 仅静默获取 openid，无授权昵称/头像，无法修改昵称 |
+| 微信一键登录 | 满足 | 静默登录失败提供重试入口；支持昵称与头像修改 |
 | 首页两个子 Tab | 满足 | `pages/index` 已实现找搭子 / 假装去上班 |
-| 发布找搭子 / 共享工位 | 满足 | `pages/publish` + `feed.publish` |
-| 用户详情页 | **缺失** | 只有内容详情页内嵌作者摘要，`user.getDetail` 无页面调用 |
-| 工位详情页 | 满足 | 复用 `pages/detail` |
-| 站内简易聊天 | 部分 | 可收发文本，但拉黑未生效、无内容安全校验 |
-| 基于定位的上下班打卡 | 部分 | 上班校验距离，下班未校验 |
+| 发布找搭子 / 共享工位 | 满足 | `pages/publish` + `feed.publish`，写入前内容安全校验 |
+| 用户详情页 | 满足 | 新增 `pages/user-detail`，含资料、徽章、发布、举报与拉黑 |
+| 工位详情页 | 满足 | `pages/detail` 可跳转用户主页并携带工位打卡目标 |
+| 站内简易聊天 | 满足 | 双向拉黑拦截、内容安全、频率限制、会话列表过滤 |
+| 基于定位的上下班打卡 | 满足 | 上班/下班均按上班记录的工位做 300m 校验，未指定工位时标记 `verified:false` |
 | 打卡日历与本月统计 | 满足 | `pages/checkin` + `checkin.stats` |
-| 举报与拉黑 | 部分 | 仅写入记录，无拦截/处置闭环 |
-| 线下安全提示 | 满足 | 首页、详情、聊天均有提示 |
+| 举报与拉黑 | 满足 | 拉黑真实拦截聊天/邀请/推荐/列表/详情；举报可查询状态 |
+| 线下安全提示 | 满足 | 首页、详情、聊天、用户主页均有提示 |
 | 每日签到随机事件 | 满足 | 12 条事件、二选一、经验结算 |
-| 打卡副本任务 | 满足 | 勾选经验可撤销 |
-| 每日推荐搭子组队 | **缺失** | `social.recommend` 已实现但前端无入口 |
+| 打卡副本任务 | 满足 | 勾选/撤销在同一事务内增删经验流水 |
+| 每日推荐搭子组队 | 满足 | 首页接入 `social.recommend`，含“每天 3 位够吗”反馈采集 |
 | 经验与徽章展示 | 满足 | `pages/profile`、`pages/report` |
 | 今日战报 | 满足 | `checkin.report` 聚合 |
 
-## 三、P0 投产阻断项
+## 三、本轮已修复的 P0
 
-### 1. 拉黑没有实际生效
+1. **拉黑生效**：`user.block` 写入固定 `_id`；`social.sendMessage` / `invite` / `recommend` / `chatList` / `messages` 与 `feed.list` / `detail` / `byUser` 均过滤双向拉黑关系；`user.getDetail` 也拦截。
+2. **下班定位校验**：`checkin.clockOut` 读取上班记录的 `workspaceId`，复用 300m 距离校验；前端区分“位置已校验 / 未校验位置”。
+3. **数据一致性**：`users` 文档以 `openid` 为 `_id` 并兼容旧数据迁移；经验流水写入/回滚改为云数据库事务 + 固定 `_id` 幂等；邀请上限在事务内判定。
+4. **每日推荐接入**：首页新增“今日推荐”模块，调用 `social.recommend`，并采集推荐数量反馈到 `feedbacks` 集合。
+5. **用户详情页**：新增 `pages/user-detail`，由详情页与推荐卡片进入。
+6. **H5 占位入口**：`profile.js` 中 `H5_URL` 为空时隐藏入口；`webview.js` 仅允许 HTTPS 白名单域名，不再接受任意 URL。
+7. **测试与发布验证**：新增 7 项云函数集成测试；关闭生产源码映射上传。
 
-`user.block` 只写入 `blocks` 集合，`social.sendMessage` 与推荐/列表均未读取该集合。被拉黑者仍可发消息、仍可能出现在推荐里。
+## 四、本轮已修复的 P1
 
-```113:120:cloudfunctions/user/index.js
-    if (action === 'block') {
-      const target = String(event.targetOpenid || '');
-      if (!target || target === openid) return fail('参数错误');
-      await db.collection('blocks').doc(openid + ':' + target).set({
-        data: { openid: openid, targetOpenid: target, createdAt: db.serverDate() },
-      });
-      return ok({});
-    }
-```
+- 发布、聊天、昵称、介绍、举报原因均接入 `msgSecCheck`，失败时拒绝写入。
+- `geoNear` 查询失败时自动降级为服务端距离过滤，避免附近列表直接报错。
+- 登录失败不再静默吞掉，提供明确重试入口。
+- 支持昵称与头像设置，头像上传至云存储。
+- 举报状态可通过“我的 → 举报记录”查询。
+- 附近列表支持 `skip` 分页与下拉刷新 / 上拉加载更多。
+- 云函数 `catch` 不再回传内部 `err.message`，改为服务端日志 + 通用错误提示。
+- 修复空 `catch` 导致失败无感知的问题（关键路径已由统一调用层提示）。
 
-```150:165:cloudfunctions/social/index.js
-      if (!content) return fail('请输入内容');
-      const chatId = [openid, peer].sort().join('_');
-      try {
-        await db.collection('chats').doc(chatId).get();
-      } catch (e) {
-        await db.collection('chats').doc(chatId).set({
-          data: { members: [openid, peer], lastMessage: content, updatedAt: db.serverDate() },
-        });
-      }
-      await db.collection('chats').doc(chatId).update({
-        data: { lastMessage: content, updatedAt: db.serverDate() },
-      });
-      await db.collection('messages').add({
-        data: { chatId: chatId, fromOpenid: openid, content: content, type: 'text', createdAt: db.serverDate() },
-      });
-      return ok({ chatId: chatId });
-```
+### 本轮复核新增修复
 
-**修复**：`sendMessage` 前双向查询 `blocks`；`recommend` / `feed.list` 过滤双向拉黑关系；举报达到阈值时自动下架内容。
+- `checkin.clockIn` / `clockOut` 改为事务化：打卡记录、用户连续天数、经验流水在同一事务内提交；事务冲突带退避重试。
+- `verifyWorkspace` 校验工位类型为 `workspace` 且状态为 `active`；拒绝定位时允许打卡并标记 `verified:false`，避免用户卡在下班流程。
+- `user.getDetail` 改为双向拉黑检查（此前仅拦截“我拉黑对方”）。
+- 邀请上限、消息频率、发布、举报、反馈改为基于 `rateLimits` 固定 `_id` 的原子计数；邀请配额在事务内扣减并支持冲突重试。
+- `geoNear` 失败后的降级分页改为分块扫描，支持超过云数据库单次 100 条上限，并正确按 `skip` 切片。
 
-### 2. 下班打卡未做定位校验
+## 五、剩余投产阻断项
 
-说明书要求“基于定位的上下班打卡”。客户端传了坐标，云端 `clockOut` 完全忽略，导致可远程补卡。
+| 阻断项 | 说明 |
+|---|---|
+| 真实 AppID | `project.config.json` 仍为 `wx0000000000000000` 占位值 |
+| 云环境与云函数部署 | 代码使用 `DYNAMIC_CURRENT_ENV`，需在真实微信云环境绑定并上传 4 个云函数 |
+| 数据库索引与权限 | 需按 `DEPLOYMENT.md` 创建索引（含新增 `rateLimits`），并配置集合读写权限仅由云函数访问 |
+| `web-view` 白名单 | `H5_URL` 与 `webview.js` 的 `ALLOWED_HOSTS` 仍为空，需填真实域名并在小程序后台配置业务域名 |
+| `msgSecCheck` 权限 | 需在云环境开通内容安全接口权限，否则写入会被安全校验拒绝 |
+| 真机验证 | iOS / Android 定位授权与拒绝路径、扫码体验版、战报分享未验证 |
+| 正式素材 | 插画、徽章、音效仍为占位（见 `README.md`） |
+| 管理端处置 | 举报目前只有记录与状态查询，暂无后台自动下架 / 举报阈值处置 |
+| 发布基线 | 当前存在大量未提交改动，且无 CI 与云函数 lockfile；投产前需提交、打 tag 并锁定依赖 |
 
-```225:233:cloudfunctions/checkin/index.js
-    if (action === 'clockOut') {
-      const records = await getCheckins(openid, date);
-      if (!records.some(function (r) { return r.type === 'in'; })) return fail('请先打卡上班');
-      if (records.some(function (r) { return r.type === 'out'; })) return fail('今天已经打过下班卡了');
-      await db.collection('checkins').doc(openid + ':' + date + ':out').set({
-        data: { openid: openid, date: date, type: 'out', createdAt: db.serverDate() },
-      });
-      await addExp(openid, date, 'checkout:' + date, 10, '下班打卡');
-      return ok({});
-    }
-```
+## 六、投产门禁
 
-**修复**：复用 `clockIn` 的工位距离校验；没有 `workspaceId` 时也要记录并展示 `verified:false`，并明确这是未校验打卡。
+1. 填入真实 AppID、云环境、`H5_URL` / `ALLOWED_HOSTS`，上传云函数并创建数据库索引。
+2. 创建 `rateLimits` 集合；在测试环境验证 `msgSecCheck` 权限、`geoNear` 真实行为与事务并发（真实云数据库冲突重试）。
+3. iOS / Android 真机冒烟，覆盖定位授权 / 拒绝两条路径与举报拉黑闭环。
+4. 接入正式素材并做移动端视觉走查。
+5. 用 5 位目标用户对生产构建再跑一次 15 分钟验收，确认战报分享与推荐数量反馈。
 
-### 3. 用户档案创建存在并发重复与经验一致性风险
-
-`ensureUser` 采用“先查后插”，无唯一 `_id` 约束；`addExp` 用 `get()` 异常判断存在性，查询失败时会重复发放经验；`removeExp` 删除流水与回退经验不在同一事务。
-
-```32:52:cloudfunctions/user/index.js
-async function ensureUser(openid) {
-  let user = await findUser(openid);
-  if (!user) {
-    const doc = {
-      openid: openid,
-      nickName: '上班搭子',
-      avatarUrl: '',
-      bio: '',
-      exp: 0,
-      streak: 0,
-      lastCheckInDate: '',
-      badges: [],
-      checkInDays: 0,
-      createdAt: db.serverDate(),
-      updatedAt: db.serverDate(),
-    };
-    const added = await db.collection('users').add({ data: doc });
-    doc._id = added._id;
-    user = doc;
-  }
-  return user;
-}
-```
-
-**修复**：`users._id = openid`，用 `doc(openid).set({...}, {merge:true})` 或事务保证唯一；经验变更整体放入云数据库事务；`expLogs` 写入用固定 `_id` 幂等，不靠异常分支。
-
-### 4. 每日推荐搭子模块未接入前端
-
-`cloudfunctions/social/index.js` 的 `recommend` 动作没有前端调用，首页展示的是全部附近动态。说明书 6.3 的“每天只看 3 个”在产品中不存在。
-
-**修复**：新增推荐页或在首页增加“今日推荐”入口，调用 `social.recommend`，并补回“3 个是否够”的反馈采集。
-
-### 5. 用户详情页缺失
-
-`user.getDetail` 云端存在，但前端无页面调用。说明书 5.1 的“用户详情页”未交付。
-
-**修复**：新增 `pages/user-detail`，展示公开资料、徽章、发布列表、举报/拉黑入口。
-
-### 6. H5 扩展入口是占位链接
-
-```64:67:miniprogram/pages/profile/profile.js
-  openH5() {
-    wx.navigateTo({
-      url: '/pages/webview/webview?url=' + encodeURIComponent('https://example.com/fauxwork/daily-event'),
-    });
-  },
-```
-
-**修复**：替换为真实 H5 地址并加入小程序后台 `web-view` 业务域名白名单；未配置时隐藏该入口。
-
-### 7. 无云函数自动化测试与发布验证
-
-仅有语法检查和原型单测，云函数行为（幂等、连续签到、邀请上限、拉黑拦截）没有自动化测试；未在微信云环境部署或真机跑通。
-
-**修复**：为 `checkin` / `social` / `user` 增加集成测试；在测试环境完成 iOS / Android 真机冒烟后再发体验版。
-
-## 四、P1 重要问题
-
-| 问题 | 影响 | 建议 |
-|---|---|---|
-| 发布文本与聊天内容无 `msgSecCheck` | 违规内容风险，且举报无处置闭环 | 云函数写入前调用内容安全接口；举报后台可下架 |
-| `geoNear` 的 `_.and()` 写法与地理索引未实机验证 | 附近列表可能直接报错 | 测试环境验证，失败则改为先取范围再客户端排序 |
-| 登录失败被静默吞掉且不重试 | 后续所有云调用统一报身份错误 | `ensureLogin` 失败后展示重试入口 |
-| 无昵称/头像设置 | 与“一键登录”和搭子身份感不符 | 接入 `getUserProfile` 或头像昵称能力 |
-| 举报人收不到处理结果 | 安全功能不可感知 | 增加举报状态查询与模板消息 |
-| 素材仍为 emoji 占位 | 与既定视觉方向不符 | 接入 P0 素材注册表 |
-| 列表固定 20 条、无分页/下拉刷新 | 内容增长后不可达 | 增加 `skip` 分页与 `onReachBottom` |
-
-## 五、投产门禁
-
-按以下顺序完成后再复审：
-
-1. 修复全部 P0 项，尤其是拉黑生效、下班定位校验、用户唯一性与经验事务。
-2. 补 `pages/user-detail` 与每日推荐入口，补齐说明书 5.1 / 6.3 的功能闭环。
-3. 为云函数补集成测试，覆盖重复打卡、重复邀请、任务撤销、拉黑拦截、跨日结算。
-4. 配置真实 AppID、云环境、数据库索引、`web-view` 白名单，上传云函数。
-5. iOS / Android 真机冒烟，验证定位授权/拒绝两条路径。
-6. 用 5 位目标用户对生产构建再跑一次 15 分钟验收，确认战报分享与推荐数量反馈。
-
-**当前判定：可联调，不可投产。**
+**当前判定：代码可联调 / 内测；完成上述外部配置与真机验证后方可投产。**

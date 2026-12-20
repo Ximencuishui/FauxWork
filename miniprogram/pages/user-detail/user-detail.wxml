@@ -1,0 +1,50 @@
+<view class="page" wx:if="{{user}}">
+  <view class="card">
+    <view class="row">
+      <image wx:if="{{user.avatarUrl}}" class="avatar avatar--image" src="{{user.avatarUrl}}" />
+      <view wx:else class="avatar">{{user.nickName[0]}}</view>
+      <view>
+        <view class="title">{{user.nickName}}</view>
+        <view class="subtitle">{{user.bio || '还没有填写介绍'}}</view>
+      </view>
+    </view>
+    <view class="divider"></view>
+    <view class="row row--between">
+      <view><view class="stat__value">{{user.totalExp}}</view><view class="subtitle">总经验</view></view>
+      <view><view class="stat__value">Lv.{{user.level}}</view><view class="subtitle">等级</view></view>
+      <view><view class="stat__value">{{user.streak}} 天</view><view class="subtitle">连续签到</view></view>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="eyebrow">徽章 · {{user.unlockedBadges}}/{{user.badges.length}}</view>
+    <view class="badges">
+      <view class="badge {{item.unlocked ? 'is-unlocked' : ''}}" wx:for="{{user.badges}}" wx:key="id">
+        <view class="badge__icon">{{item.unlocked ? item.icon : '🔒'}}</view>
+        <view class="badge__name">{{item.name}}</view>
+      </view>
+    </view>
+  </view>
+
+  <view class="card">
+    <button class="btn btn--block" bindtap="openChat">打个招呼</button>
+    <view class="row" style="margin-top:24rpx">
+      <button class="btn btn--ghost btn--small" bindtap="report">举报用户</button>
+      <button class="btn btn--ghost btn--small" bindtap="block">拉黑</button>
+    </view>
+    <view class="safe-note">见面请选择公共场所，告知朋友行程，不透露证件与财务信息。</view>
+  </view>
+
+  <view class="card">
+    <view class="eyebrow">TA 的发布</view>
+    <view wx:if="{{feeds.length}}">
+      <view class="item" wx:for="{{feeds}}" wx:key="_id" data-id="{{item._id}}" bindtap="goDetail">
+        <view class="item__title">{{item.title}}</view>
+        <view class="subtitle">{{item.locationName || '附近'}}</view>
+      </view>
+    </view>
+    <view wx:else class="empty">还没有发布内容</view>
+  </view>
+</view>
+
+<view wx:else class="empty">{{loading ? '加载中…' : '用户不可见'}}</view>

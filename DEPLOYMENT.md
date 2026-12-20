@@ -45,8 +45,9 @@ cloudfunctions/
 | `messages` | 消息 | `chatId + createdAt` |
 | `reports` | 举报记录 | `status + createdAt` |
 | `blocks` | 拉黑关系 | `_id` 由 `openid:targetOpenid` 保证唯一 |
+| `rateLimits` | 原子频率限制（邀请/消息/发布/举报/反馈） | `_id` 由 `openid:action:window` 保证唯一；`createdAt` 到期清理 |
 
-`feeds.location` 使用 `db.Geo.Point(经度, 纬度)` 写入，列表查询使用 `_.geoNear`，半径 5km；工位打卡校验距离 300m。
+`feeds.location` 使用 `db.Geo.Point(经度, 纬度)` 写入，列表查询使用 `_.geoNear`，半径 5km；工位打卡校验距离 300m。`geoNear` 不可用时降级为分块扫描 + 服务端距离过滤，可正确处理超过 100 条的分页。
 
 ## 4. 与原型的对应关系
 
@@ -76,4 +77,4 @@ cloudfunctions/
 
 ## 7. 未执行项
 
-当前仅完成代码工程与语法检查。真实微信环境部署、云函数上传、数据库索引创建、真机调试与体验版发布需在具备 AppID 与云环境权限的开发者工具中完成，本次未执行，不能视为已上线验证。
+当前已完成代码工程、语法检查、H5 构建与 8 项原型单测、13 项云函数集成测试（见 `AUDIT.md`）。真实微信环境部署、云函数上传、数据库索引创建、内容安全接口权限、`web-view` 业务域名配置、真机调试与体验版发布需在具备 AppID 与云环境权限的开发者工具中完成，本次未执行，不能视为已上线验证。
